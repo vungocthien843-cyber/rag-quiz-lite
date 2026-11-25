@@ -56,6 +56,17 @@ Trong Google Cloud Console, vào OAuth client đang dùng và thêm redirect URI
 2. Vào **Settings → Environment Variables**, điền mọi biến trong `.env.example`. `DATABASE_URL` dùng chuỗi **Transaction pooler** (cổng 6543).
 3. Deploy. Mở `https://<ten-project>.vercel.app/api/health`, phải thấy `{"status":"ok"}`.
 
+## Chế độ khách (vào học không cần đăng nhập)
+Đặt biến môi trường `GUEST_MODE=true` trên Vercel rồi Redeploy. Giao diện sẽ tự cấp cho mỗi trình duyệt một tài khoản khách
+(có nút "Vào học ngay" ở trang đăng nhập); nút đăng nhập Google vẫn còn nếu đã cấu hình. Đặt `GUEST_MODE=false` để tắt.
+
+- Khách làm đề, xem lại, xem kết quả như sinh viên; dữ liệu của mỗi khách tách biệt và gắn với cookie của trình duyệt đó
+  (xoá cookie hoặc bấm "Thoát chế độ khách" là mất lịch sử).
+- Khách **không bao giờ có quyền quản trị**; trang quản trị và các API quản trị vẫn bị chặn.
+- Trợ lý gọi OpenAI nên bị giới hạn: mỗi khách `GUEST_CHAT_PER_USER_PER_DAY` câu/ngày (mặc định 20) và mọi khách cộng lại
+  `GUEST_CHAT_GLOBAL_PER_DAY` câu/ngày (mặc định 400). Hãy đặt thêm hạn mức chi tiêu hàng tháng trên tài khoản OpenAI.
+- Bất kỳ ai biết địa chỉ trang đều vào được, nên chỉ bật khi chấp nhận điều đó.
+
 ## Thêm bài giảng mới
 1. Ở bản đầy đủ, tải slide lên và chờ sinh xong câu hỏi. Bài phải nằm trong **thư viện chung**.
 2. Ở repo này, chạy `python tools/sync_to_cloud.py --doc <id bài>`.

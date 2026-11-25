@@ -17,7 +17,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import get_oidc
-from app.auth.deps import current_session, require_login
+from app.auth.deps import _origin, current_session, require_login
+from app.auth.guest import check_new_guest_allowed, client_ip, create_guest, is_guest
 from app.auth.google import GoogleIdentity, LoginError, new_pkce
 from app.auth.ratelimit import auth_limiter
 from app.auth.sessions import create_session, revoke, revoke_all
@@ -39,6 +40,12 @@ class MeOut(BaseModel):
     avatar_url: str | None
     is_admin: bool
     csrf_token: str
+    is_guest: bool = False
+
+
+class AuthConfigOut(BaseModel):
+    guest_mode: bool       # true: giao diện tự vào bằng tài khoản khách
+    google: bool           # true: đã cấu hình đăng nhập Google
 
 
 def _serializer() -> URLSafeTimedSerializer:
@@ -135,7 +142,32 @@ def callback(request: Request, code: str | None = None, state: str | None = None
 def me(found=Depends(current_session), _: User = Depends(require_login)) -> MeOut:
     session, user = found
     return MeOut(user_id=user.id, email=user.email, name=user.display_name, avatar_url=user.avatar_url,
-                 is_admin=user.is_admin, csrf_token=session.csrf_token)
+                 is_admin=user.is_admin, csrf_token=session.csrf_token, is_guest=is_guest(user))
+
+
+@router.get("/config", response_model=AuthConfigOut)
+def auth_config() -> AuthConfigOut:
+    s = get_settings()
+    return AuthConfigOut(guest_mode=s.guest_mode, google=bool(s.google_client_id and s.google_client_secret))
+
+
+@router.post("/guest", response_model=MeOut)
+def guest(request: Request, response: Response, db: Session = Depends(get_db)) -> MeOut:
+    """Chế độ khách: tạo tài khoản khách mới (không phải quản trị) và đặt cookie phiên. Chỉ hoạt động khi GUEST_MODE=true."""
+    s = get_settings()
+    if not s.guest_mode:
+        raise HTTPException(404, "Không bật chế độ khách")
+    origin = request.headers.get("origin")
+    if origin and _origin(origin) != _origin(s.public_base_url):
+        raise HTTPException(403, "Yêu cầu đến từ nguồn không hợp lệ")
+    ip = client_ip(request)
+    check_new_guest_allowed(db, ip)
+    user = create_guest(db)
+    token, session = create_session(db, user, request.headers.get("user-agent"), ip)
+    _set_cookie(response, s.session_cookie, token, s.session_max_days * 86400)
+    log.info("Khách mới: user %s", user.id)
+    return MeOut(user_id=user.id, email=None, name=user.display_name, avatar_url=None, is_admin=False,
+                 csrf_token=session.csrf_token, is_guest=True)
 
 
 @router.post("/logout", status_code=204)

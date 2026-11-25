@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.access import can_view, visible_ids
 from app.auth.deps import can_view_user, require_user
+from app.auth.guest import check_guest_chat, is_guest
 from app.chat.answerer import answer_stream, get_or_create_conversation
 from app.db import get_db
 from sqlalchemy import func, select
@@ -19,6 +20,8 @@ router = APIRouter(prefix="/chat", tags=["chat"], dependencies=[Depends(require_
 
 @router.post("")
 def post_chat(body: ChatIn, db: Session = Depends(get_db), user: User | None = Depends(require_user)) -> StreamingResponse:
+    if is_guest(user):
+        check_guest_chat(db, user)            # khách bị giới hạn số câu hỏi mỗi ngày (trợ lý gọi OpenAI tốn tiền)
     # Câu trắc nghiệm / bài làm đính kèm phải thuộc phạm vi người hỏi được xem
     if body.question_id is not None:
         q = db.get(Question, body.question_id)

@@ -5,6 +5,12 @@ export interface Me {
   avatar_url: string | null;
   is_admin: boolean;
   csrf_token: string;
+  is_guest?: boolean;      // chế độ khách: tài khoản tự cấp, không cần Google
+}
+
+export interface AuthConfig {
+  guest_mode: boolean;
+  google: boolean;
 }
 
 export interface DocumentInfo {

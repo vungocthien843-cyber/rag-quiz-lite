@@ -12,7 +12,8 @@ Most of `app/` and `web/` was copied from the full version. When porting a fix f
 
 ```
 pip install -r requirements.txt pytest
-pytest -q                                    # tests/test_lite.py: no DB, network or API keys needed
+pytest -q                                    # tests/test_lite.py: no DB, network or API keys needed (tests/test_guest.py skips)
+TEST_DATABASE_URL=postgresql://... pytest -q   # also runs tests/test_guest.py against a Postgres with migrations 001-006 + 100 applied
 pytest -q tests/test_lite.py::test_sync_helpers
 uvicorn api.index:app --port 8000            # API at http://localhost:8000/api (needs .env)
 cd web && npm ci && npm run build            # typecheck + build (same as Vercel)
@@ -27,5 +28,6 @@ python tools/sync_to_cloud.py --dry-run      # needs .env.sync and the full vers
 - **DB:** Supabase transaction pooler → `app/db.py` uses `NullPool` and `prepare_threshold=None`. Schema = `migrations/001–006` (copied) + `100_lite.sql` (`slide_assets`, `documents.pdf_key`).
 - **Retrieval:** `app/retrieval/embedder.py` calls DeepInfra's OpenAI-compatible embeddings API for `BAAI/bge-m3` — must stay the same model the full version used to embed chunks. Sparse branch uses Postgres `tsvector` (`retrieval.sparse_backend: tsvector`); no reranker.
 - **Slides:** PNGs and source PDFs live in a private Supabase Storage bucket (`app/storage.py`). Plain images → 302 to a signed URL; highlighted evidence → PDF cached in `/tmp`, rendered with PyMuPDF (`app/slides.py`). Slide counts/sizes come from `slide_assets`, not the filesystem. `chunks.image_path` holds stale container paths from the full version — don't use it for file access.
+- **Guest mode (`GUEST_MODE=true`)**: `POST /api/auth/guest` makes a real `users` row (`code` starts with `guest-`, no email, never admin) plus a normal session cookie, so all access control and CSRF logic apply unchanged. The SPA auto-enters as guest on 401 (`web/src/lib/auth.tsx`, skipped after an explicit logout). Guests are rate-limited in `app/auth/guest.py` (per-IP account creation, per-user and global daily chat quotas counted in the DB). Never use `AUTH_REQUIRED=false` on the public site: it makes anonymous callers unrestricted, including admin APIs.
 - **Access control** is unchanged: every content read goes through `app/auth/access.py`.
 - **Sync (`tools/sync_to_cloud.py`):** one-way upsert of `documents → chunks → questions → distractor_candidates` (shared + ready docs only, ids preserved, never deletes), skips `chunks.sparse` / `questions.stem_embedding`, keeps online-managed columns listed in `KEEP_ONLINE`, never touches users/attempts/responses/sessions/chat. Then uploads PNG/PDF and fills `slide_assets`.

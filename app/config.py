@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     session_idle_days: int = 7                     # không hoạt động quá số ngày này thì phải đăng nhập lại
     session_max_days: int = 30                     # hạn tuyệt đối của một phiên
     cookie_secure: bool = True                     # chạy http://localhost vẫn được (trình duyệt coi localhost là an toàn)
+    # ---- Chế độ khách: vào học không cần Google, mỗi trình duyệt một tài khoản khách (app/auth/guest.py) ----
+    guest_mode: bool = False
+    guest_chat_per_user_per_day: int = 20          # số câu hỏi trợ lý mỗi khách mỗi 24 giờ
+    guest_chat_global_per_day: int = 400           # tổng số câu hỏi trợ lý của mọi khách mỗi 24 giờ (trần chi phí OpenAI)
+    guest_max_new_per_ip_per_day: int = 300        # số tài khoản khách tạo mới mỗi IP mỗi 24 giờ (cả lớp có thể chung một IP)
     auth_required: bool = False                    # True: mọi API cần đăng nhập (bật khi bỏ giao diện Streamlit)
 
     @property

@@ -1,9 +1,13 @@
+import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, BookOpenCheck, MessagesSquare, Microscope } from "lucide-react";
+import { useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import { Button } from "@/components/ui/button";
 import { FullPageSpinner } from "@/components/ui/spinner";
+import { getJSON } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import type { AuthConfig } from "@/lib/types";
 
 const ERRORS: Record<string, string> = {
   domain: "Chỉ tài khoản Google của trường (@ictu.edu.vn) được đăng nhập. Hãy chọn đúng tài khoản sinh viên.",
@@ -23,7 +27,22 @@ const FEATURES = [
 ];
 
 export function LoginPage() {
-  const { me, loading, login } = useAuth();
+  const { me, loading, login, guestLogin } = useAuth();
+  const cfg = useQuery({ queryKey: ["auth-config"], queryFn: () => getJSON<AuthConfig>("/auth/config"), staleTime: 5 * 60_000, retry: 0 }).data;
+  const showGoogle = cfg?.google ?? true;
+  const [guestBusy, setGuestBusy] = useState(false);
+  const [guestError, setGuestError] = useState<string | null>(null);
+  const enterGuest = async () => {
+    setGuestBusy(true);
+    setGuestError(null);
+    try {
+      await guestLogin();
+    } catch (e) {
+      setGuestError(e instanceof Error ? e.message : "Không vào được chế độ khách. Vui lòng thử lại.");
+    } finally {
+      setGuestBusy(false);
+    }
+  };
   const [params] = useSearchParams();
   const next = params.get("next") ?? "/";
   const error = params.get("error");
@@ -78,7 +97,9 @@ export function LoginPage() {
           </div>
 
           <h2 className="text-2xl font-semibold tracking-tight">Đăng nhập</h2>
-          <p className="mt-2 text-sm text-muted">Dùng tài khoản Google sinh viên do trường cấp.</p>
+          <p className="mt-2 text-sm text-muted">
+            {cfg?.guest_mode ? "Vào học ngay, hoặc đăng nhập bằng tài khoản Google sinh viên." : "Dùng tài khoản Google sinh viên do trường cấp."}
+          </p>
 
           {error && (
             <div role="alert" className="mt-6 flex gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
@@ -87,14 +108,28 @@ export function LoginPage() {
             </div>
           )}
 
-          <Button variant="secondary" size="lg" className="mt-8 w-full" onClick={() => login(next)}>
-            <GoogleIcon className="size-5" />
-            Đăng nhập bằng Google
-          </Button>
+          {cfg?.guest_mode && (
+            <>
+              <Button size="lg" className="mt-8 w-full" disabled={guestBusy} onClick={enterGuest}>
+                {guestBusy ? "Đang vào…" : "Vào học ngay (không cần đăng nhập)"}
+              </Button>
+              {guestError && <p role="alert" className="mt-2 text-sm text-red-700">{guestError}</p>}
+              <p className="mt-2 text-center text-xs text-muted">Tiến độ của khách chỉ lưu trong trình duyệt này.</p>
+            </>
+          )}
 
-          <p className="mt-4 text-center text-xs text-muted">
-            Chỉ chấp nhận email <span className="font-medium text-ink">@ictu.edu.vn</span>
-          </p>
+          {showGoogle && (
+            <>
+              <Button variant="secondary" size="lg" className={cfg?.guest_mode ? "mt-6 w-full" : "mt-8 w-full"} onClick={() => login(next)}>
+                <GoogleIcon className="size-5" />
+                Đăng nhập bằng Google
+              </Button>
+
+              <p className="mt-4 text-center text-xs text-muted">
+                Chỉ chấp nhận email <span className="font-medium text-ink">@ictu.edu.vn</span>
+              </p>
+            </>
+          )}
         </div>
       </main>
     </div>
