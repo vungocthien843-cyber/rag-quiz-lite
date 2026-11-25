@@ -171,3 +171,25 @@ def test_env_values_are_stripped(monkeypatch):
     assert s.database_url == "postgresql://u:p@h:6543/postgres"
     assert s.supabase_service_key == "sb_secret_abc"
     assert _url("postgresql://u:p@h:6543/postgres\n") == "postgresql+psycopg://u:p@h:6543/postgres"
+
+
+def test_storage_misconfig_gives_503_reason(monkeypatch):
+    from fastapi import HTTPException
+
+    from app.api import documents
+    from app.storage import StorageError
+
+    def boom(*a, **k):
+        raise StorageError("Kho ảnh từ chối khoá (HTTP 403): kiểm tra SUPABASE_SERVICE_KEY là khoá sb_secret_...")
+
+    monkeypatch.setattr(documents.slides, "slide_image", boom)
+    with pytest.raises(HTTPException) as e:
+        documents.slide_image_or_503(None, None, 1)
+    assert e.value.status_code == 503 and "SUPABASE_SERVICE_KEY" in e.value.detail
+
+
+def test_vercel_region_near_database():
+    import json
+
+    v = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
+    assert v["regions"] == ["hnd1"]          # Tokyo, cùng khu vực Supabase ap-northeast-1

@@ -21,11 +21,15 @@ def auth_headers(key: str) -> dict[str, str]:
     return h
 
 
+class StorageError(RuntimeError):
+    """Kho ảnh chưa cấu hình hoặc từ chối yêu cầu; thông báo dành cho người quản trị, không chứa khoá."""
+
+
 class Storage:
     def __init__(self) -> None:
         s = get_settings()
         if not s.supabase_url or not s.supabase_service_key:
-            raise RuntimeError("Chưa đặt SUPABASE_URL / SUPABASE_SERVICE_KEY")
+            raise StorageError("Chưa đặt biến môi trường SUPABASE_URL hoặc SUPABASE_SERVICE_KEY")
         self.base = s.supabase_url.rstrip("/") + "/storage/v1"
         self.bucket = s.storage_bucket
         self.client = httpx.Client(timeout=30, headers=auth_headers(s.supabase_service_key))
@@ -34,8 +38,13 @@ class Storage:
         return f"{self.bucket}/{quote(key)}"
 
     def signed_url(self, key: str, expires_in: int | None = None) -> str:
-        r = self.client.post(f"{self.base}/object/sign/{self._obj(key)}",
-                             json={"expiresIn": expires_in or get_settings().signed_url_seconds})
+        try:
+            r = self.client.post(f"{self.base}/object/sign/{self._obj(key)}",
+                                 json={"expiresIn": expires_in or get_settings().signed_url_seconds})
+        except httpx.HTTPError as exc:
+            raise StorageError(f"Không kết nối được kho ảnh (kiểm tra SUPABASE_URL): {type(exc).__name__}") from exc
+        if r.status_code in (400, 401, 403):
+            raise StorageError(f"Kho ảnh từ chối khoá (HTTP {r.status_code}): kiểm tra SUPABASE_SERVICE_KEY là khoá sb_secret_...")
         r.raise_for_status()
         path = r.json().get("signedURL") or r.json()["signedUrl"]     # dạng "/object/sign/<bucket>/<key>?token=…"
         return self.base + path

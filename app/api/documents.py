@@ -11,6 +11,7 @@ from app.auth.deps import require_user
 from app.db import get_db
 from app.models import Chunk, Document, Question, User
 from app.schemas import DocumentOut, DocumentPatch, QuotaOut, SlideInfo, SlidesOut
+from app.storage import StorageError
 
 router = APIRouter(prefix="/documents", tags=["documents"], dependencies=[Depends(require_user)])
 
@@ -97,6 +98,14 @@ def list_slides(document_id: int, db: Session = Depends(get_db),
     return SlidesOut(document_id=doc.id, num_slides=n, slides=infos)
 
 
+def slide_image_or_503(db: Session, doc: Document, slide_no: int, highlight: str | None = None) -> bytes | str | None:
+    """Lỗi cấu hình kho ảnh → 503 kèm lý do (thay vì 500 không rõ nguyên nhân)."""
+    try:
+        return slides.slide_image(db, doc, slide_no, highlight)
+    except StorageError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
 def image_response(data: bytes | str | None) -> Response:
     """bytes → PNG (ảnh có tô vàng); str → chuyển hướng tới link ký của Supabase Storage."""
     if data is None:
@@ -118,4 +127,4 @@ def get_slide_image(
     doc = get_visible(db, user, document_id)
     if not 1 <= slide_no <= max(slides.slide_count(db, doc.id), 1):
         raise HTTPException(404, "Không có slide này")
-    return image_response(slides.slide_image(db, doc, slide_no, highlight))
+    return image_response(slide_image_or_503(db, doc, slide_no, highlight))
