@@ -6,7 +6,7 @@ from typing import Literal
 
 import yaml
 from dotenv import load_dotenv
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # LiteLLM đọc OPENAI_API_KEY từ os.environ, nên nạp .env vào môi trường.
@@ -47,6 +47,13 @@ class Settings(BaseSettings):
     guest_chat_global_per_day: int = 400           # tổng số câu hỏi trợ lý của mọi khách mỗi 24 giờ (trần chi phí OpenAI)
     guest_max_new_per_ip_per_day: int = 300        # số tài khoản khách tạo mới mỗi IP mỗi 24 giờ (cả lớp có thể chung một IP)
     auth_required: bool = False                    # True: mọi API cần đăng nhập (bật khi bỏ giao diện Streamlit)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        """Bỏ khoảng trắng và dấu xuống dòng thừa ở đầu, cuối giá trị. Dán giá trị vào Vercel hay dính phím Enter,
+        khiến DATABASE_URL kết thúc bằng ký tự xuống dòng (lỗi: database "postgres<xuống dòng>" does not exist)."""
+        return v.strip() if isinstance(v, str) else v
 
     @property
     def admin_email_set(self) -> set[str]:

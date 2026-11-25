@@ -14,6 +14,7 @@ from app.config import get_settings
 
 
 def _url(url: str) -> str:
+    url = url.strip()
     # Supabase đưa chuỗi "postgresql://…" → chỉ định driver psycopg 3
     for prefix in ("postgresql://", "postgres://"):
         if url.startswith(prefix):

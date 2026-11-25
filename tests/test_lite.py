@@ -159,3 +159,15 @@ def test_guest_mode_on_by_default():
     from app.config import Settings
 
     assert Settings.model_fields["guest_mode"].default is True     # bản online không cần đăng nhập
+
+
+def test_env_values_are_stripped(monkeypatch):
+    from app import config
+    from app.db import _url
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@h:6543/postgres\n")
+    monkeypatch.setenv("SUPABASE_SERVICE_KEY", "  sb_secret_abc\r\n")
+    s = config.Settings()
+    assert s.database_url == "postgresql://u:p@h:6543/postgres"
+    assert s.supabase_service_key == "sb_secret_abc"
+    assert _url("postgresql://u:p@h:6543/postgres\n") == "postgresql+psycopg://u:p@h:6543/postgres"
