@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+!.env.sync.example
+__pycache__/
+*.pyc
+.venv/
+venv/
+web/node_modules/
+web/dist/
+.vercel/
+data/
+.venv-sync/

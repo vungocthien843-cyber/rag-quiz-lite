@@ -1,0 +1,41 @@
+# Bản lite (Vercel): chỉ còn tham số của chatbot, tạo đề và người học. Tên model theo định dạng LiteLLM.
+# Sinh câu hỏi, nạp slide và các model local nằm ở bản đầy đủ (Project_NLP).
+
+course:
+  name: Xử lý ngôn ngữ tự nhiên     # đưa vào prompt chatbot
+
+models:
+  chat_rewriter: openai/gpt-6-luna
+  chat_answer: openai/gpt-6-luna
+  embedding: BAAI/bge-m3            # gọi qua API (DeepInfra); PHẢI cùng model với bản đầy đủ đã embed chunk
+
+llm:
+  temperature_chat: 0.2
+  temperature_judge: 0.0           # bước viết lại câu hỏi của chatbot
+  timeout: 60
+  max_retries: 3
+  reasoning_effort: none
+
+ingestion:
+  render_dpi: 150                  # chỉ dùng khi render slide có tô vàng câu trích
+
+retrieval:
+  top_n: 20
+  k: 5
+  rrf_k: 60
+  sparse_backend: tsvector         # API không trả sparse của bge-m3 → dùng tìm kiếm toàn văn của Postgres
+  rerank: false
+
+bank:
+  bloom_mix: {remember: 0.4, understand: 0.4, apply: 0.2}
+
+chat:
+  history_turns: 4
+  max_context_chunks: 7
+  min_dense_score: 0.35
+  smalltalk_turns: 2
+
+learner:
+  weakness_decay_days: 14
+  weakness_top_k: 5
+  difficulty_quantiles: [0.3333, 0.6667]

@@ -1,0 +1,122 @@
+"""Cấu hình: bí mật và hạ tầng đọc từ biến môi trường (.env khi chạy local, Environment Variables trên Vercel),
+tham số và tên model đọc từ config.yaml."""
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from dotenv import load_dotenv
+from pydantic import BaseModel
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# LiteLLM đọc OPENAI_API_KEY từ os.environ, nên nạp .env vào môi trường.
+load_dotenv()
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str
+    openai_api_key: str = ""
+    config_path: Path = Path(__file__).resolve().parent.parent / "config.yaml"
+    log_level: str = "INFO"
+
+    # ---- Bản lite (Vercel): embedding qua API, ảnh slide trong Supabase Storage ----
+    deepinfra_api_key: str = ""
+    embedding_api_url: str = "https://api.deepinfra.com/v1/openai/embeddings"
+    supabase_url: str = ""                         # https://<project>.supabase.co
+    supabase_service_key: str = ""                 # service_role key: chỉ đặt ở server (Vercel), KHÔNG đưa ra giao diện
+    storage_bucket: str = "slides"
+    signed_url_seconds: int = 3600
+    tmp_dir: Path = Path("/tmp/rag-quiz")          # Vercel chỉ cho ghi /tmp
+
+    # ---- Đăng nhập Google (OpenID Connect) + phiên phía server, xem app/auth ----
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_allowed_domain: str = "ictu.edu.vn"     # chỉ nhận tài khoản @ictu.edu.vn (rỗng = không giới hạn)
+    admin_emails: str = ""                         # email quản trị (tải slide, quản lý ngân hàng), cách nhau dấu phẩy
+    public_base_url: str = "http://localhost:8080" # địa chỉ trình duyệt mở (nginx: / = giao diện, /api = API)
+    session_secret: str = ""                       # khóa ký cookie tạm của luồng đăng nhập; bắt buộc khi bật đăng nhập
+    session_cookie: str = "rq_session"
+    session_idle_days: int = 7                     # không hoạt động quá số ngày này thì phải đăng nhập lại
+    session_max_days: int = 30                     # hạn tuyệt đối của một phiên
+    cookie_secure: bool = True                     # chạy http://localhost vẫn được (trình duyệt coi localhost là an toàn)
+    auth_required: bool = False                    # True: mọi API cần đăng nhập (bật khi bỏ giao diện Streamlit)
+
+    @property
+    def admin_email_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.admin_emails.split(",") if e.strip()}
+
+
+
+class ModelsConfig(BaseModel):
+    """Bản lite chỉ còn chatbot gọi LLM; embedding gọi API (cùng model bge-m3 với vector đã lưu trong DB)."""
+    chat_rewriter: str = "openai/gpt-6-luna"
+    chat_answer: str = "openai/gpt-6-luna"
+    embedding: str = "BAAI/bge-m3"
+
+
+class LLMConfig(BaseModel):
+    temperature_generate: float = 0.7
+    temperature_judge: float = 0.0
+    temperature_chat: float = 0.2
+    timeout: int = 60
+    max_retries: int = 3
+    reasoning_effort: str | None = "none"
+
+
+class IngestionConfig(BaseModel):
+    render_dpi: int = 150                  # bản lite chỉ dùng khi render lại slide có tô vàng câu trích
+
+
+class RetrievalConfig(BaseModel):
+    top_n: int = 20
+    k: int = 5
+    rrf_k: int = 60
+    sparse_backend: Literal["bge", "tsvector"] = "tsvector"   # lite: không có sparse bge-m3 qua API
+    rerank: bool = False
+
+
+class BankConfig(BaseModel):
+    bloom_mix: dict[str, float] = {"remember": 0.4, "understand": 0.4, "apply": 0.2}
+
+
+class ChatConfig(BaseModel):
+    history_turns: int = 4
+    max_context_chunks: int = 7
+    min_dense_score: float = 0.35
+    smalltalk_turns: int = 2
+
+
+class CourseConfig(BaseModel):
+    name: str = "Môn học"
+
+
+class LearnerConfig(BaseModel):
+    """v3, nhóm D: cá nhân hoá theo người học."""
+    weakness_decay_days: float = 14        # nửa đời của điểm hiểu nhầm (ngày)
+    weakness_top_k: int = 5                # số điểm yếu dùng khi tạo đề luyện điểm yếu
+    # phân vị điểm độ khó ước lượng chia 3 mức (D4): dưới q1 = hard, trên q2 = easy
+    difficulty_quantiles: tuple[float, float] = (1 / 3, 2 / 3)
+
+
+class AppConfig(BaseModel):
+    course: CourseConfig = CourseConfig()
+    models: ModelsConfig = ModelsConfig()
+    llm: LLMConfig = LLMConfig()
+    ingestion: IngestionConfig = IngestionConfig()
+    retrieval: RetrievalConfig = RetrievalConfig()
+    bank: BankConfig = BankConfig()
+    chat: ChatConfig = ChatConfig()
+    learner: LearnerConfig = LearnerConfig()
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+@lru_cache
+def get_config() -> AppConfig:
+    raw = get_settings().config_path.read_text(encoding="utf-8")
+    return AppConfig(**yaml.safe_load(raw))
