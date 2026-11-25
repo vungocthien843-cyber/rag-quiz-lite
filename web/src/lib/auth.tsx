@@ -13,18 +13,6 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
-/** Sau khi bấm Đăng xuất thì không tự vào bằng tài khoản khách nữa (nhớ trong tab này). */
-const LOGGED_OUT = "rq_logged_out";
-function loggedOutFlag(v?: boolean): boolean {
-  try {
-    if (v === true) sessionStorage.setItem(LOGGED_OUT, "1");
-    else if (v === false) sessionStorage.removeItem(LOGGED_OUT);
-    return sessionStorage.getItem(LOGGED_OUT) === "1";
-  } catch {
-    return false;
-  }
-}
-
 export async function enterAsGuest(): Promise<Me> {
   const me = await sendJSON<Me>("/auth/guest", {});
   setCsrfToken(me.csrf_token);
@@ -32,9 +20,9 @@ export async function enterAsGuest(): Promise<Me> {
 }
 
 let guestInFlight: Promise<Me | null> | null = null;
-/** Chế độ khách bật ở máy chủ thì tự tạo tài khoản khách. Nhiều yêu cầu 401 cùng lúc chỉ tạo một tài khoản. */
+/** Bản online không cần đăng nhập: chưa có phiên thì tự tạo tài khoản khách (khi máy chủ bật GUEST_MODE, mặc định bật).
+ * Nhiều yêu cầu 401 cùng lúc chỉ tạo một tài khoản. */
 function autoGuest(): Promise<Me | null> {
-  if (loggedOutFlag()) return Promise.resolve(null);
   guestInFlight ??= (async () => {
     try {
       const cfg = await getJSON<AuthConfig>("/auth/config");
@@ -86,7 +74,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         await sendJSON(everywhere ? "/auth/logout-all" : "/auth/logout", {});
       } finally {
-        loggedOutFlag(true);
         setCsrfToken(null);
         qc.clear();
         qc.setQueryData(["me"], null);
@@ -95,13 +82,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [qc],
   );
 
-  const login = useCallback((next?: string) => {
-    loggedOutFlag(false);
-    startGoogleLogin(next);
-  }, []);
+  const login = useCallback((next?: string) => startGoogleLogin(next), []);   // chỉ còn cho quản trị viên (/login?admin=1)
 
   const guestLogin = useCallback(async () => {
-    loggedOutFlag(false);
     const me = await enterAsGuest();
     qc.setQueryData(["me"], me);
   }, [qc]);

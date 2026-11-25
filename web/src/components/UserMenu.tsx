@@ -74,7 +74,7 @@ export function UserMenu({ me }: { me: Me }) {
             <Avatar me={me} className="size-10" />
             <div className="min-w-0">
               <p className="truncate font-medium">{me.name}</p>
-              <p className="truncate text-sm text-muted">{me.is_guest ? "Chế độ khách (không cần đăng nhập)" : me.email}</p>
+              <p className="truncate text-sm text-muted">{me.is_guest ? "Không cần đăng nhập · tiến độ lưu trong trình duyệt này" : me.email}</p>
               {me.is_admin && (
                 <span className="mt-1 inline-block rounded bg-brand-50 px-1.5 py-0.5 text-xs font-medium text-brand-700">
                   Quản trị viên
@@ -82,16 +82,16 @@ export function UserMenu({ me }: { me: Me }) {
               )}
             </div>
           </div>
-          <div className="p-1">
+          {!me.is_guest && <div className="p-1">
             <button role="menuitem" onClick={() => doLogout(false)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-brand-50 cursor-pointer">
-              <LogOut className="size-4 text-muted" /> {me.is_guest ? "Thoát chế độ khách" : "Đăng xuất"}
+              <LogOut className="size-4 text-muted" /> Đăng xuất
             </button>
             {!me.is_guest && (
               <button role="menuitem" onClick={() => doLogout(true)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-brand-50 cursor-pointer">
                 <MonitorX className="size-4 text-muted" /> Đăng xuất trên mọi thiết bị
               </button>
             )}
-          </div>
+          </div>}
         </div>
       )}
     </div>

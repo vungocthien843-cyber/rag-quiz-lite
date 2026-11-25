@@ -89,7 +89,7 @@ def seed_content(db, n_questions: int = 12) -> int:
     return doc
 
 
-def test_disabled_by_default(env):
+def test_guest_mode_can_be_turned_off(env):
     env(GUEST_MODE="false")
     c = new_client()
     assert c.get("/api/auth/config").json()["guest_mode"] is False

@@ -153,3 +153,9 @@ def test_embedder_without_key_raises_unavailable(monkeypatch):
     with pytest.raises(embedder.EmbeddingUnavailable):
         embedder.Embedder()
     config.get_settings.cache_clear()
+
+
+def test_guest_mode_on_by_default():
+    from app.config import Settings
+
+    assert Settings.model_fields["guest_mode"].default is True     # bản online không cần đăng nhập
