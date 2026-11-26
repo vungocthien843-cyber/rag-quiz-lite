@@ -1,5 +1,5 @@
-"""Danh sách bài giảng, xem slide (có tô câu trích). Bản lite: KHÔNG có tải slide lên và sinh câu hỏi;
-nội dung được đẩy lên từ bản đầy đủ bằng tools/sync_to_cloud.py."""
+"""Danh sách bài giảng, xem slide (có tô câu trích). Thư viện chung được đẩy lên từ bản đầy đủ bằng
+tools/sync_to_cloud.py; slide riêng do sinh viên tải lên qua app/api/uploads.py (máy worker xử lý)."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func, select, update
@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app import slides
 from app.auth.access import can_edit, get_editable, get_visible, unrestricted, visible_clause
 from app.auth.deps import require_user
+from app.config import get_settings
 from app.db import get_db
 from app.models import Chunk, Document, Question, User
 from app.schemas import DocumentOut, DocumentPatch, QuotaOut, SlideInfo, SlidesOut
@@ -41,9 +42,12 @@ def list_documents(db: Session = Depends(get_db), user: User | None = Depends(re
 
 
 @router.get("/quota", response_model=QuotaOut)
-def get_quota(user: User | None = Depends(require_user)) -> QuotaOut:
-    """Bản lite không cho tải slide: hạn mức luôn 0 (giữ endpoint để giao diện cũ không lỗi)."""
-    return QuotaOut(unlimited=unrestricted(user), max_docs=0, used_docs=0, max_upload_mb=0)
+def get_quota(db: Session = Depends(get_db), user: User | None = Depends(require_user)) -> QuotaOut:
+    """Hạn mức slide riêng (tải lên qua /uploads)."""
+    s = get_settings()
+    used = 0 if user is None else db.scalar(select(func.count()).select_from(Document).where(
+        Document.is_active.is_(True), Document.owner_user_id == user.id, Document.is_shared.is_(False))) or 0
+    return QuotaOut(unlimited=False, max_docs=s.upload_max_own_docs, used_docs=used, max_upload_mb=s.upload_max_mb)
 
 
 @router.get("/{document_id}", response_model=DocumentOut)

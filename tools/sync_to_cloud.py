@@ -195,6 +195,19 @@ def sync_assets(local, cloud, doc_ids: list[int], data_dir: Path, dry: bool, ski
         cloud.commit()      # mỗi bài một lần commit: lỗi giữa chừng thì các bài trước vẫn giữ
 
 
+def sync_documents(local, cloud, doc_ids: list[int], data_dir: Path, dry: bool = False,
+                   skip_upload: bool = False) -> None:
+    """Đẩy đúng các bài doc_ids (DB + ảnh slide + PDF). Dùng chung cho dòng lệnh và tools/worker.py."""
+    print("Dữ liệu:")
+    for t in TABLES:
+        sync_table(local, cloud, t, doc_ids, dry)
+    if not dry:
+        fix_sequences(cloud)
+        cloud.commit()
+    print("Ảnh slide và PDF:")
+    sync_assets(local, cloud, doc_ids, data_dir, dry, skip_upload)
+
+
 def main() -> None:
     load_dotenv(ROOT / ".env.sync")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -212,14 +225,7 @@ def main() -> None:
         doc_ids = select_docs(local, args.doc)
         if not doc_ids:
             sys.exit("Không có bài nào để đẩy.")
-        print("Dữ liệu:")
-        for t in TABLES:
-            sync_table(local, cloud, t, doc_ids, args.dry_run)
-        if not args.dry_run:
-            fix_sequences(cloud)
-            cloud.commit()
-        print("Ảnh slide và PDF:")
-        sync_assets(local, cloud, doc_ids, data_dir, args.dry_run, args.skip_images)
+        sync_documents(local, cloud, doc_ids, data_dir, args.dry_run, args.skip_images)
     print("Xong (dry-run, chưa ghi gì)." if args.dry_run else "Xong.")
 
 

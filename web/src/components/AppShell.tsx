@@ -1,4 +1,4 @@
-import { BookOpen, ChartNoAxesColumn, Settings2 } from "lucide-react";
+import { BookOpen, ChartNoAxesColumn } from "lucide-react";
 import { NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
 import { FullPageSpinner } from "@/components/ui/spinner";
 import { UserMenu } from "@/components/UserMenu";
@@ -6,12 +6,11 @@ import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 /** Chặn trang khi chưa đăng nhập: chuyển về /login kèm đường dẫn để quay lại sau khi đăng nhập. */
-export function RequireAuth({ admin = false }: { admin?: boolean }) {
+export function RequireAuth() {
   const { me, loading } = useAuth();
   const loc = useLocation();
   if (loading) return <FullPageSpinner />;
   if (!me) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
-  if (admin && !me.is_admin) return <Navigate to="/" replace />;
   return <Outlet />;
 }
 
@@ -21,7 +20,6 @@ export function AppShell() {
   const links = [
     { to: "/", label: "Học tập", icon: BookOpen, end: true },
     { to: "/ket-qua", label: "Kết quả của tôi", icon: ChartNoAxesColumn, end: false },
-    ...(me.is_admin ? [{ to: "/quan-tri", label: "Quản trị", icon: Settings2, end: false }] : []),
   ];
   return (
     <div className="flex h-full flex-col">

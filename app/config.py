@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_allowed_domain: str = "ictu.edu.vn"     # chỉ nhận tài khoản @ictu.edu.vn (rỗng = không giới hạn)
-    admin_emails: str = ""                         # email quản trị (tải slide, quản lý ngân hàng), cách nhau dấu phẩy
+    admin_emails: str = ""                         # bản online không còn vai trò quản trị; giữ để đọc cấu hình cũ
     public_base_url: str = "http://localhost:8080" # địa chỉ trình duyệt mở (nginx: / = giao diện, /api = API)
     session_secret: str = ""                       # khóa ký cookie tạm của luồng đăng nhập; bắt buộc khi bật đăng nhập
     session_cookie: str = "rq_session"
@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     guest_chat_per_user_per_day: int = 20          # số câu hỏi trợ lý mỗi khách mỗi 24 giờ
     guest_chat_global_per_day: int = 400           # tổng số câu hỏi trợ lý của mọi khách mỗi 24 giờ (trần chi phí OpenAI)
     guest_max_new_per_ip_per_day: int = 300        # số tài khoản khách tạo mới mỗi IP mỗi 24 giờ (cả lớp có thể chung một IP)
+    # ---- Tải PDF lên (app/api/uploads.py): file vào thẳng Supabase Storage, máy worker xử lý ----
+    upload_max_mb: int = 20                        # dung lượng tối đa một file PDF
+    upload_per_user_per_day: int = 3               # số file mỗi người được tải lên mỗi 24 giờ
+    upload_max_own_docs: int = 5                   # số slide riêng tối đa mỗi người (gồm cả bài đang chờ xử lý)
+    upload_max_in_flight: int = 2                  # số bài mỗi người được chờ/xử lý cùng lúc
+    upload_global_per_day: int = 30                # tổng số file của mọi người mỗi 24 giờ (trần chi phí OpenAI)
+    worker_online_seconds: int = 120               # nhịp tim worker mới hơn chừng này giây thì coi là đang bật
     auth_required: bool = False                    # True: mọi API cần đăng nhập (bật khi bỏ giao diện Streamlit)
 
     @field_validator("*", mode="before")

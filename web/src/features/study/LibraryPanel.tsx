@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, FileText, Lock, PanelLeftClose, Search, Trash2 } from "lucide-react";
+import { AlertCircle, FileText, FileUp, Lock, PanelLeftClose, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm";
 import { Spinner } from "@/components/ui/spinner";
@@ -8,6 +8,7 @@ import { docTitle, PROCESSING, STEPS } from "@/lib/format";
 import type { DocumentInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useStudy } from "./StudyContext";
+import { UploadBox, UploadJobs } from "./UploadPanel";
 import { useDocuments } from "./useDocuments";
 
 function Progress({ d }: { d: DocumentInfo }) {
@@ -76,6 +77,7 @@ export function LibraryPanel({ onCollapse }: { onCollapse?: () => void }) {
   const { docId, selectDoc } = useStudy();
   const [q, setQ] = useState("");
   const [toDelete, setToDelete] = useState<DocumentInfo | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const del = useMutation({
     mutationFn: (id: number) => request(`/documents/${id}`, { method: "DELETE" }),
@@ -118,12 +120,24 @@ export function LibraryPanel({ onCollapse }: { onCollapse?: () => void }) {
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-1 px-3 pt-3">
         <h2 className="mr-auto font-semibold">Bài giảng</h2>
+        <button
+          onClick={() => setUploading((v) => !v)}
+          aria-expanded={uploading}
+          className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50 cursor-pointer"
+        >
+          <FileUp className="size-3.5" /> Tải PDF lên
+        </button>
         {onCollapse && (
           <button onClick={onCollapse} aria-label="Thu gọn danh sách bài" className="hidden rounded p-1.5 text-muted hover:bg-brand-50 lg:block cursor-pointer">
             <PanelLeftClose className="size-4" />
           </button>
         )}
       </div>
+      {uploading && (
+        <div className="px-3 pt-2">
+          <UploadBox onClose={() => setUploading(false)} />
+        </div>
+      )}
       <div className="px-3 pt-2">
         <label className="relative block">
           <span className="sr-only">Tìm bài giảng</span>
@@ -141,8 +155,9 @@ export function LibraryPanel({ onCollapse }: { onCollapse?: () => void }) {
         {docs.isError && <p className="m-3 text-sm text-red-700">{docs.error.message}</p>}
         {docs.data && (
           <>
+            <UploadJobs onOpen={(id) => selectDoc(id)} />
+            {mine.length > 0 && section("Slide của bạn", mine, "", <Lock className="size-3" />)}
             {section("Thư viện môn học", shared, "Chưa có bài nào.")}
-            {mine.length > 0 && section("Slide riêng", mine, "", <Lock className="size-3" />)}
           </>
         )}
       </div>

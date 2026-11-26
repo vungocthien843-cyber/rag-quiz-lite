@@ -39,7 +39,8 @@ def test_removed_endpoints_absent():
     paths = TestClient(app).get("/api/openapi.json").json()["paths"]
     assert "post" not in paths.get("/documents", {})                       # không tải slide
     assert "/documents/{document_id}/questions/generate" not in paths
-    assert "/admin/documents/{document_id}/reprocess" not in paths
+    assert not any(p.startswith("/admin") for p in paths)                  # không còn vai trò quản trị
+    assert "post" in paths.get("/uploads", {})                             # tải PDF lên qua Storage + worker
     assert "/users/login" not in paths
     assert not any(p.startswith("/experiment") for p in paths)
 
@@ -47,7 +48,8 @@ def test_removed_endpoints_absent():
 def test_requires_login():
     c = TestClient(app)
     assert c.get("/api/documents").status_code == 401
-    assert c.get("/api/admin/stats").status_code in (401, 403)
+    assert c.get("/api/uploads").status_code == 401
+    assert c.get("/api/admin/stats").status_code == 404                     # bản online không còn trang quản trị
 
 
 def test_embedder_calls_api_and_normalizes(monkeypatch):

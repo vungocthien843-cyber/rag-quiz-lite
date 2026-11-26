@@ -244,3 +244,27 @@ export interface BankQuestion {
   slide_no: number | null;
   error_types: Partial<Record<Letter, string | null>>;
 }
+
+/** Bài tải lên chờ máy worker xử lý (app/api/uploads.py). */
+export interface UploadJob {
+  id: number;
+  filename: string;
+  status: "awaiting_file" | "pending" | "processing" | "ready" | "failed" | "cancelled";
+  stage: string | null;
+  error: string | null;
+  document_id: number | null;
+  position: number | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export interface UploadsInfo {
+  jobs: UploadJob[];
+  worker_online: boolean;
+  worker_device: string | null;
+  max_upload_mb: number;
+  per_day: number;
+  used_today: number;
+  max_own_docs: number;
+  own_docs: number;
+}

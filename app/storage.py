@@ -49,6 +49,28 @@ class Storage:
         path = r.json().get("signedURL") or r.json()["signedUrl"]     # dạng "/object/sign/<bucket>/<key>?token=…"
         return self.base + path
 
+    def signed_upload_url(self, key: str) -> str:
+        """Link ký cho phép trình duyệt PUT thẳng một file vào Storage (không đi qua Vercel: giới hạn 4,5 MB)."""
+        try:
+            r = self.client.post(f"{self.base}/object/upload/sign/{self._obj(key)}")
+        except httpx.HTTPError as exc:
+            raise StorageError(f"Không kết nối được kho lưu trữ: {type(exc).__name__}") from exc
+        if r.status_code in (400, 401, 403):
+            raise StorageError(f"Kho lưu trữ từ chối tạo link tải lên (HTTP {r.status_code})")
+        r.raise_for_status()
+        return self.base + r.json()["url"]               # dạng "/object/upload/sign/<bucket>/<key>?token=…"
+
+    def size(self, key: str) -> int | None:
+        """Dung lượng file trên Storage, None nếu chưa có."""
+        r = self.client.head(f"{self.base}/object/authenticated/{self._obj(key)}")
+        if r.status_code >= 400:
+            return None
+        return int(r.headers.get("content-length", 0))
+
+    def remove(self, *keys: str) -> None:
+        if keys:
+            self.client.request("DELETE", f"{self.base}/object/{self.bucket}", json={"prefixes": list(keys)})
+
     def download(self, key: str) -> bytes:
         r = self.client.get(f"{self.base}/object/authenticated/{self._obj(key)}")
         r.raise_for_status()

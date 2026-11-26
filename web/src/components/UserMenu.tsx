@@ -75,11 +75,6 @@ export function UserMenu({ me }: { me: Me }) {
             <div className="min-w-0">
               <p className="truncate font-medium">{me.name}</p>
               <p className="truncate text-sm text-muted">{me.is_guest ? "Không cần đăng nhập · tiến độ lưu trong trình duyệt này" : me.email}</p>
-              {me.is_admin && (
-                <span className="mt-1 inline-block rounded bg-brand-50 px-1.5 py-0.5 text-xs font-medium text-brand-700">
-                  Quản trị viên
-                </span>
-              )}
             </div>
           </div>
           {!me.is_guest && <div className="p-1">

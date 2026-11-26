@@ -1,4 +1,5 @@
 """Pydantic schema: dữ liệu vào/ra của API và định dạng output LLM khi sinh MCQ."""
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -55,6 +56,40 @@ class DocumentOut(BaseModel):
     is_mine: bool = False               # người đang đăng nhập là người tải lên
     can_edit: bool = False              # được xóa / sinh thêm câu hỏi / sửa thông tin
     owner_email: str | None = None      # chỉ trả cho quản trị viên
+
+
+# ---------- Tải PDF lên (máy worker xử lý) ----------
+class UploadCreate(BaseModel):
+    filename: str = Field(min_length=1, max_length=200)
+    size_bytes: int = Field(gt=0)
+
+
+class UploadJobOut(BaseModel):
+    id: int
+    filename: str
+    status: str                         # awaiting_file / pending / processing / ready / failed / cancelled
+    stage: str | None = None
+    error: str | None = None
+    document_id: int | None = None
+    position: int | None = None         # số bài đứng trước trong hàng đợi (khi pending)
+    created_at: datetime
+    finished_at: datetime | None = None
+
+
+class UploadCreated(BaseModel):
+    job: UploadJobOut
+    upload_url: str                     # PUT file PDF vào đây (link ký của Supabase Storage, hạn ngắn)
+
+
+class UploadsOut(BaseModel):
+    jobs: list[UploadJobOut]
+    worker_online: bool
+    worker_device: str | None = None
+    max_upload_mb: int
+    per_day: int
+    used_today: int
+    max_own_docs: int
+    own_docs: int
 
 
 class DocumentPatch(BaseModel):

@@ -5,7 +5,6 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { AppShell, RequireAuth } from "@/components/AppShell";
 import { AuthProvider } from "@/lib/auth";
 import { LoginPage } from "@/pages/LoginPage";
-import { AdminPage } from "@/pages/AdminPage";
 import { NotFound } from "@/pages/Placeholder";
 import { ResultsPage } from "@/pages/ResultsPage";
 import { StudyPage } from "@/pages/StudyPage";
@@ -25,7 +24,6 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <StudyPage /> },
           { path: "ket-qua", element: <ResultsPage /> },
-          { element: <RequireAuth admin />, children: [{ path: "quan-tri", element: <AdminPage /> }] },
           { path: "*", element: <NotFound /> },
         ],
       },

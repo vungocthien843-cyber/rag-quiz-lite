@@ -51,7 +51,7 @@ def get_visible(db: Session, user: User | None, document_id: int) -> Document:
 def get_editable(db: Session, user: User | None, document_id: int) -> Document:
     doc = get_visible(db, user, document_id)
     if not can_edit(user, doc):
-        raise HTTPException(403, "Chỉ quản trị viên hoặc người tải slide lên được thực hiện thao tác này")
+        raise HTTPException(403, "Chỉ người tải slide lên được thực hiện thao tác này")
     return doc
 
 

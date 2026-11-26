@@ -93,3 +93,17 @@ export function uploadFile<T>(path: string, form: FormData, onProgress?: (pct: n
     xhr.send(form);
   });
 }
+
+/** PUT thẳng một file vào link ký của Supabase Storage (không qua Vercel), kèm tiến độ. */
+export function putToSignedUrl(url: string, file: File, onProgress?: (pct: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url);
+    xhr.setRequestHeader("Content-Type", file.type || "application/pdf");
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
+    xhr.onerror = () => reject(new ApiError(0, "Không tải được file lên kho lưu trữ. Kiểm tra mạng rồi thử lại."));
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new ApiError(xhr.status, `Kho lưu trữ từ chối file (lỗi ${xhr.status})`));
+    xhr.send(file);
+  });
+}
